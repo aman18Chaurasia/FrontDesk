@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Request #{{ item.id }}{% endblock %}
+{% block content %}
+  <section class="card">
+    <p><a href="/admin">← Back</a></p>
+    <h2>Request #{{ item.id }}</h2>
+    <p><strong>Customer:</strong> {{ item.customer.phone }}</p>
+    <p><strong>Question:</strong> {{ item.question }}</p>
+    <p><strong>Status:</strong> {{ item.status }}</p>
+    <p><strong>Created:</strong> {{ item.created_at }}</p>
+
+    {% if item.status == 'pending' %}
+    <form method="post" action="/admin/request/{{ item.id }}/answer">
+      <label for="answer" style="display:block; margin-top: 1rem;">Supervisor Answer</label>
+      <textarea id="answer" name="answer" required style="width:100%;min-height:160px;"></textarea>
+      <div style="margin-top:1rem; display:flex; gap:8px;">
+        <button type="submit" class="btn">Submit Answer</button>
+        <a href="/admin" class="btn btn-outline" style="display:inline-block; padding:8px 10px; text-decoration:none;">Cancel</a>
+      </div>
+    </form>
+    {% else %}
+    <p><strong>Supervisor Answer:</strong> {{ item.supervisor_answer }}</p>
+    <p><strong>Resolved:</strong> {{ item.resolved_at }}</p>
+    {% endif %}
+  </section>
+{% endblock %}

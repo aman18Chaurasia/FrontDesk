@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Frontdesk Admin{% endblock %}
+{% block content %}
+    <div class="cards">
+      <section class="card" id="pending-section">
+        <div class="toolbar">
+          <h2 style="margin-right:auto">Pending Requests <span class="muted">({{ pending|length }})</span></h2>
+          <input type="search" placeholder="Filter..." data-filter="pending">
+          <button class="btn-outline" id="refresh-pending">Refresh</button>
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>Customer</th><th>Question</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+          <tbody id="pending-body">
+          {% for r in pending %}
+            <tr data-row="pending" data-id="{{ r.id }}">
+              <td><a href="/admin/request/{{ r.id }}">#{{ r.id }}</a></td>
+              <td>{{ r.customer.phone }}</td>
+              <td class="q">{{ r.question }}</td>
+              <td><span class="tag pending">{{ r.status }}</span></td>
+              <td data-iso="{{ r.created_at }}" class="rel">{{ r.created_at }}</td>
+              <td class="actions">
+                <button class="btn" data-answer="{{ r.id }}" data-question="{{ r.question | e }}" data-customer="{{ r.customer.phone }}">Answer</button>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          {% if pending|length == 0 %}
+            <tfoot><tr><td colspan="6" class="empty">No pending requests</td></tr></tfoot>
+          {% endif %}
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <h2 style="margin-right:auto">Resolved <span class="muted">({{ resolved|length }})</span></h2>
+          <input type="search" placeholder="Filter..." data-filter="resolved">
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>Customer</th><th>Question</th><th>Answer</th><th>Resolved</th></tr></thead>
+          <tbody id="resolved-body">
+          {% for r in resolved %}
+            <tr data-row="resolved">
+              <td>#{{ r.id }}</td>
+              <td>{{ r.customer.phone }}</td>
+              <td class="q">{{ r.question }}</td>
+              <td>{{ r.supervisor_answer }}</td>
+              <td data-iso="{{ r.resolved_at }}" class="rel">{{ r.resolved_at }}</td>
+            </tr>
+          {% endfor %}
+          {% if resolved|length == 0 %}
+            <tr><td colspan="5" class="empty">No resolved requests yet</td></tr>
+          {% endif %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <h2 style="margin-right:auto">Unresolved (Timed Out) <span class="muted">({{ unresolved|length }})</span></h2>
+          <input type="search" placeholder="Filter..." data-filter="unresolved">
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>Customer</th><th>Question</th><th>Resolved</th></tr></thead>
+          <tbody id="unresolved-body">
+          {% for r in unresolved %}
+            <tr data-row="unresolved">
+              <td>#{{ r.id }}</td>
+              <td>{{ r.customer.phone }}</td>
+              <td class="q">{{ r.question }}</td>
+              <td data-iso="{{ r.resolved_at }}" class="rel">{{ r.resolved_at }}</td>
+            </tr>
+          {% endfor %}
+          {% if unresolved|length == 0 %}
+            <tr><td colspan="4" class="empty">No timeouts</td></tr>
+          {% endif %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+{% endblock %}
+{% block scripts %}
+  <dialog id="answer-dialog">
+    <div class="modal">
+      <header><strong>Answer Request</strong></header>
+      <main>
+        <p><strong>Customer:</strong> <span id="dlg-customer"></span></p>
+        <p><strong>Question:</strong> <span id="dlg-question"></span></p>
+        <label for="dlg-answer" style="display:block; margin-top:6px;">Supervisor Answer</label>
+        <textarea id="dlg-answer" placeholder="Type your answer..."></textarea>
+        <div class="suggestions" id="dlg-suggestions" hidden>
+          <h4>Related answers</h4>
+          <ul id="dlg-suggestions-list"></ul>
+        </div>
+      </main>
+      <footer>
+        <button class="btn-outline" id="dlg-cancel">Cancel</button>
+        <button class="btn" id="dlg-submit">Submit</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast">Saved</div>
+
+  <script>
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+    function showToast(msg) {
+      const t = $('#toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(()=> t.classList.remove('show'), 1800);
+    }
+
+    // Client-side filtering by query text within question column
+    $$("input[data-filter]").forEach(input => {
+      input.addEventListener('input', () => {
+        const section = input.getAttribute('data-filter');
+        const tbody = document.getElementById(section+'-body');
+        const q = (input.value || '').toLowerCase();
+        tbody.querySelectorAll('tr').forEach(tr => {
+          const text = (tr.querySelector('.q')?.textContent || '').toLowerCase();
+          tr.style.display = text.includes(q) ? '' : 'none';
+        });
+      });
+    });
+
+    // Inline answer modal logic
+    const dialog = document.getElementById('answer-dialog');
+    let currentId = null;
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-answer]');
+      if (btn) {
+        currentId = btn.getAttribute('data-answer');
+        $('#dlg-customer').textContent = btn.getAttribute('data-customer');
+        $('#dlg-question').textContent = btn.getAttribute('data-question');
+        $('#dlg-answer').value = '';
+        dialog.showModal();
+        $('#dlg-answer').focus();
+        // fetch suggestions
+        fetch('/admin/knowledge_search.json?q=' + encodeURIComponent(btn.getAttribute('data-question')))
+          .then(r=>r.json()).then(list => {
+            if (list.length === 0) return;
+            const ul = $('#dlg-suggestions-list');
+            ul.innerHTML = '';
+            list.forEach(item => {
+              const li = document.createElement('li');
+              li.innerHTML = `<strong>${item.question}</strong><div>${item.answer}</div>`;
+              li.addEventListener('click', ()=> { $('#dlg-answer').value = item.answer; });
+              ul.appendChild(li);
+            });
+            $('#dlg-suggestions').hidden = false;
+          }).catch(()=>{});
+      }
+    });
+    $('#dlg-cancel').addEventListener('click', ()=> dialog.close());
+    $('#dlg-submit').addEventListener('click', async ()=> {
+      const answer = $('#dlg-answer').value.trim();
+      if (!answer) { showToast('Please enter an answer'); return; }
+      try {
+        const res = await fetch(`/admin/request/${currentId}/answer.json`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answer })
+        });
+        if (!res.ok) throw new Error('Request failed');
+        const data = await res.json();
+        // Update DOM: remove from pending, add to resolved
+        const row = document.querySelector(`tr[data-row="pending"][data-id="${currentId}"]`);
+        if (row) row.remove();
+        const resolvedBody = document.getElementById('resolved-body');
+        const r = data.request;
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-row','resolved');
+        tr.innerHTML = `<td>#${r.id}</td><td>${r.customer}</td><td class="q">${r.question}</td><td>${r.supervisor_answer}</td><td data-iso="${r.resolved_at}">${r.resolved_at}</td>`;
+        resolvedBody.prepend(tr);
+        showToast('Answer saved and customer notified');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to save');
+      } finally {
+        dialog.close();
+      }
+    });
+
+    // Refresh pending list
+    document.getElementById('refresh-pending').addEventListener('click', async () => {
+      try { await loadPending(); showToast('Pending refreshed'); }
+      catch (e) { console.error(e); showToast('Refresh failed'); }
+    });
+    // auto-refresh pending every 15s
+    setInterval(() => loadPending().catch(()=>{}), 15000);
+  </script>
+{% endblock %}
+    // Relative time for ISO timestamps
+    function relTime(date) {
+      const d = new Date(date);
+      const diff = Math.max(0, (Date.now() - d.getTime())/1000);
+      const units = [[60,'s'],[60,'m'],[24,'h'],[7,'d'],[4.345,'w'],[12,'mo']];
+      let v = diff, label = 's';
+      for (const [k, l] of units) { if (v < k) { label = l; break; } v/=k; label=l; }
+      return `${Math.floor(v)}${label} ago`;
+    }
+    function refreshRelativeTimes() {
+      $$('.rel').forEach(td => { const iso = td.getAttribute('data-iso'); if (iso) td.textContent = relTime(iso); });
+    }
+    refreshRelativeTimes();
+    setInterval(refreshRelativeTimes, 15000);

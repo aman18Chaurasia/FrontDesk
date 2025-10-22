@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>{% block title %}Frontdesk Admin{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site">
+    <h1>Frontdesk Admin</h1>
+    <nav>
+      <a href="/admin">Dashboard</a>
+      &nbsp;&nbsp;•&nbsp;&nbsp;
+      <a href="/admin/knowledge">Learned Answers</a>
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site">Frontdesk internal admin</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Learned Answers{% endblock %}
+{% block head %}
+<script>
+  function filterRows() {
+    const q = (document.getElementById('search').value || '').toLowerCase();
+    document.querySelectorAll('#kb-body tr').forEach(tr => {
+      const text = tr.getAttribute('data-q') + ' ' + tr.getAttribute('data-a');
+      tr.style.display = text.toLowerCase().includes(q) ? '' : 'none';
+    });
+  }
+</script>
+{% endblock %}
+{% block content %}
+  <section class="card">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search questions or answers..." oninput="filterRows()" />
+    </div>
+    <table>
+      <thead><tr><th>ID</th><th>Question</th><th>Answer</th><th>Created</th></tr></thead>
+      <tbody id="kb-body">
+      {% for i in items %}
+        <tr data-q="{{ i.question }}" data-a="{{ i.answer }}">
+          <td>#{{ i.id }}</td>
+          <td>{{ i.question }}</td>
+          <td>{{ i.answer }}</td>
+          <td>{{ i.created_at }}</td>
+        </tr>
+      {% endfor %}
+      {% if items|length == 0 %}
+        <tr><td colspan="4" class="empty">No learned answers yet</td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
